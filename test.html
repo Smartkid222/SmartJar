@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <title>Fill My SmartJar</title>
+    <title>Fill My SmartJar — 3D Playground</title>
     <!-- Replace YOUR-USERNAME (and smartjar if your repository differs) -->
     <meta property="og:type" content="website" />
     <meta
@@ -25,7 +25,7 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <link
-      href="https://fonts.googleapis.com/css2?family=Gloock&family=Figtree:wght@400;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Gloock&family=Figtree:wght@400;600;700&display=swap"
       rel="stylesheet"
     />
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -34,58 +34,133 @@
     <script src="https://cdn.jsdelivr.net/npm/framer-motion@11.11.17/dist/framer-motion.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.25.9/babel.min.js"></script>
+    <!-- Three.js for the 3D Playground -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <style>
+      :root {
+        --bg-deep: #0b1236;
+        --accent-gold: #e9c46a;
+        --accent-pink: #f4b6c2;
+        --accent-mint: #7ef0c8;
+      }
       body {
         font-family: Figtree, system-ui, sans-serif;
         color: #fffaf5;
         min-height: 100vh;
         background:
-          radial-gradient(circle at 80% 0, #5b3d6e 0, transparent 45%),
-          radial-gradient(circle at 0 90%, #6b4a58 0, transparent 40%), #0b1236;
+          radial-gradient(circle at 80% 0, #4e2a7a 0, transparent 50%),
+          radial-gradient(circle at 10% 90%, #7a3b58 0, transparent 45%), #090e2b;
         background-attachment: fixed;
+        overflow-x: hidden;
       }
       h1,
       h2 {
-        font-family: Gloock, Georgia, serif;
-        line-height: 1.1;
+        font-family: Fredoka, Gloock, system-ui, sans-serif;
+        letter-spacing: -0.02em;
+        line-height: 1.08;
+        text-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
       }
+      /* 3D Tactile Glass Card */
       .glass {
-        background: rgba(255, 250, 245, 0.08);
-        border: 1px solid rgba(245, 230, 200, 0.22);
-        backdrop-filter: blur(14px);
-        border-radius: 24px;
+        background: linear-gradient(
+          145deg,
+          rgba(255, 250, 245, 0.14),
+          rgba(255, 250, 245, 0.05)
+        );
+        border: 1.5px solid rgba(255, 255, 255, 0.22);
+        border-bottom: 4px solid rgba(255, 255, 255, 0.12);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        border-radius: 26px;
+        box-shadow:
+          0 16px 36px -12px rgba(0, 0, 0, 0.45),
+          inset 0 1px 0 rgba(255, 255, 255, 0.25);
       }
+      /* Chunky 3D Toy Button */
       .btn {
         display: block;
         width: 100%;
-        padding: 14px 20px;
+        padding: 15px 22px;
         border-radius: 99px;
+        font-family: Fredoka, Figtree, sans-serif;
         font-weight: 700;
-        background: linear-gradient(100deg, #e9c46a, #f5e6c8, #f4b6c2);
-        color: #0b1236;
+        font-size: 1.05rem;
+        background: linear-gradient(110deg, #ffd166, #f5e6c8, #ff9ebb);
+        color: #14193d;
+        border: 2px solid rgba(255, 255, 255, 0.6);
+        box-shadow:
+          0 7px 0 #b87a56,
+          0 14px 28px rgba(0, 0, 0, 0.4);
+        transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1),
+          box-shadow 0.12s ease;
+        cursor: pointer;
+      }
+      .btn:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow:
+          0 9px 0 #b87a56,
+          0 18px 32px rgba(0, 0, 0, 0.45);
+      }
+      .btn:active:not(:disabled) {
+        transform: translateY(5px);
+        box-shadow:
+          0 2px 0 #b87a56,
+          0 6px 12px rgba(0, 0, 0, 0.35);
       }
       .btn:disabled {
         opacity: 0.5;
+        cursor: not-allowed;
+        box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3);
       }
+      /* 3D Recessed Field */
       .field {
         width: 100%;
-        padding: 12px 14px;
-        border-radius: 14px;
-        background: rgba(0, 0, 0, 0.25);
-        border: 1px solid rgba(245, 230, 200, 0.25);
+        padding: 13px 16px;
+        border-radius: 18px;
+        background: rgba(11, 16, 48, 0.55);
+        border: 1.5px solid rgba(245, 230, 200, 0.25);
+        box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.35);
         color: #fff;
+        transition: border-color 0.2s, transform 0.15s;
+      }
+      .field:focus {
+        border-color: #ffd166;
+        outline: none;
+      }
+      button.field {
+        background: rgba(255, 250, 245, 0.1);
+        box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25);
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button.field:active {
+        transform: translateY(3px);
+        box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
       }
       :focus-visible {
-        outline: 3px solid #e9c46a;
+        outline: 3px solid #ffd166;
         outline-offset: 2px;
       }
       .glow {
-        animation: glow 1.8s ease-in-out infinite alternate;
+        animation: glow 1.6s ease-in-out infinite alternate;
       }
       @keyframes glow {
         to {
-          filter: drop-shadow(0 0 10px #ffe08a) brightness(1.3);
+          filter: drop-shadow(0 0 12px #ffe08a) brightness(1.25);
         }
+      }
+      .playground-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        padding: 4px 10px;
+        border-radius: 99px;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.2);
       }
       @media (prefers-reduced-motion: reduce) {
         .glow {
@@ -95,6 +170,8 @@
     </style>
   </head>
   <body>
+    <!-- Ambient 3D background canvas container -->
+    <div id="bg-3d" class="fixed inset-0 -z-10 pointer-events-none"></div>
     <div id="root"></div>
 
     <!-- ============ SUPABASE SETUP: run once in the SQL editor ============
@@ -147,8 +224,7 @@ language sql security definer set search_path=public as $$
 
     <script type="text/babel">
       const { useState, useEffect, useRef } = React;
-      const { motion, AnimatePresence, MotionConfig, useAnimationControls } =
-        Motion;
+      const { motion, AnimatePresence, MotionConfig } = Motion;
 
       // 1. Paste your project values here. Left blank = demo mode (this browser only).
       const SUPABASE_URL = "https://qxirlspbkhrlovucixcz.supabase.co",
@@ -204,10 +280,399 @@ language sql security definer set search_path=public as $$
         ["Blush", 7, "#f4b6c2"],
         ["Aurora", 15, "#7ef0c8"],
       ];
-      const nextNewYear = () =>
-        new Date(new Date().getFullYear() + 1, 0, 1).toISOString();
       const go = (h) => (location.hash = h);
-      const testEnd = new Date(Date.now() + 60 * 1000).toISOString(); // TEST home countdown
+      const testEnd = new Date(Date.now() + 60 * 1000).toISOString();
+
+      /* ---------- Ambient 3D Background Playground ---------- */
+      function initAmbientBG() {
+        const container = document.getElementById("bg-3d");
+        if (!container || container.dataset.ready) return;
+        container.dataset.ready = "true";
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(
+          60,
+          window.innerWidth / window.innerHeight,
+          0.1,
+          100
+        );
+        camera.position.z = 18;
+
+        const renderer = new THREE.WebGLRenderer({
+          alpha: true,
+          antialias: true,
+        });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        // Floating pastel geometric toys (spheres, octahedrons, toruses)
+        const colors = [0xffd166, 0xff9ebb, 0x7ef0c8, 0x8fa6ff, 0xf5e6c8];
+        const toys = [];
+        const geos = [
+          new THREE.IcosahedronGeometry(0.45, 0),
+          new THREE.TorusGeometry(0.4, 0.14, 12, 24),
+          new THREE.OctahedronGeometry(0.45, 0),
+          new THREE.SphereGeometry(0.32, 16, 16),
+        ];
+
+        for (let i = 0; i < 28; i++) {
+          const mat = new THREE.MeshStandardMaterial({
+            color: colors[i % colors.length],
+            roughness: 0.3,
+            metalness: 0.15,
+            transparent: true,
+            opacity: 0.55,
+          });
+          const mesh = new THREE.Mesh(geos[i % geos.length], mat);
+          mesh.position.set(
+            (Math.random() - 0.5) * 32,
+            (Math.random() - 0.5) * 26,
+            (Math.random() - 0.5) * 18 - 4
+          );
+          mesh.userData = {
+            speedY: 0.004 + Math.random() * 0.008,
+            rotX: (Math.random() - 0.5) * 0.015,
+            rotY: (Math.random() - 0.5) * 0.015,
+            baseX: mesh.position.x,
+            phase: Math.random() * Math.PI * 2,
+          };
+          scene.add(mesh);
+          toys.push(mesh);
+        }
+
+        const amb = new THREE.AmbientLight(0xffffff, 0.8);
+        scene.add(amb);
+        const dir = new THREE.DirectionalLight(0xffeedd, 0.9);
+        dir.position.set(10, 15, 10);
+        scene.add(dir);
+
+        let mx = 0,
+          my = 0;
+        window.addEventListener("pointermove", (e) => {
+          mx = (e.clientX / window.innerWidth - 0.5) * 2;
+          my = (e.clientY / window.innerHeight - 0.5) * 2;
+        });
+
+        window.addEventListener("resize", () => {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        const clock = new THREE.Clock();
+        const animate = () => {
+          requestAnimationFrame(animate);
+          const t = clock.getElapsedTime();
+          toys.forEach((m) => {
+            m.rotation.x += m.userData.rotX;
+            m.rotation.y += m.userData.rotY;
+            m.position.y += Math.sin(t + m.userData.phase) * 0.006;
+            m.position.x = m.userData.baseX + Math.cos(t * 0.5 + m.userData.phase) * 0.5;
+          });
+          camera.position.x += (mx * 1.4 - camera.position.x) * 0.03;
+          camera.position.y += (-my * 1.2 - camera.position.y) * 0.03;
+          camera.lookAt(0, 0, 0);
+          renderer.render(scene, camera);
+        };
+        animate();
+      }
+      initAmbientBG();
+
+      /* ---------- Emoji -> Canvas Texture Helper ---------- */
+      const emojiCache = {};
+      function getEmojiTexture(emoji) {
+        if (emojiCache[emoji]) return emojiCache[emoji];
+        const c = document.createElement("canvas");
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext("2d");
+        ctx.font = "86px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(emoji, 64, 70);
+        const tex = new THREE.CanvasTexture(c);
+        emojiCache[emoji] = tex;
+        return tex;
+      }
+
+      /* ---------- Interactive 3D SmartJar Playground ---------- */
+      function Jar3D({ stickers = [], skin = 0, shake = 0, onTap }) {
+        const mountRef = useRef(null);
+        const stateRef = useRef({
+          sprites: [],
+          shakeVel: 0,
+          rotY: 0,
+          targetRotY: 0,
+          rotX: 0.12,
+          targetRotX: 0.12,
+          isDragging: false,
+          lastX: 0,
+          lastY: 0,
+        });
+        const colorHex = SKINS[skin]?.[2] || "#e9c46a";
+
+        // Build scene once
+        useEffect(() => {
+          const el = mountRef.current;
+          if (!el) return;
+
+          const scene = new THREE.Scene();
+          const width = el.clientWidth || 320;
+          const height = 320;
+
+          const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
+          camera.position.set(0, 0.8, 9.2);
+
+          const renderer = new THREE.WebGLRenderer({
+            alpha: true,
+            antialias: true,
+          });
+          renderer.setSize(width, height);
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+          el.replaceChildren(renderer.domElement);
+
+          // Lights
+          const ambient = new THREE.AmbientLight(0xffffff, 0.85);
+          scene.add(ambient);
+          const keyLight = new THREE.DirectionalLight(0xfff5e0, 1.4);
+          keyLight.position.set(5, 8, 6);
+          scene.add(keyLight);
+          const rimLight = new THREE.PointLight(0xff9ebb, 1.6, 20);
+          rimLight.position.set(-5, 2, -4);
+          scene.add(rimLight);
+
+          // Jar group
+          const jarGroup = new THREE.Group();
+          scene.add(jarGroup);
+
+          // Glass Body
+          const bodyGeo = new THREE.CylinderGeometry(1.75, 1.85, 3.6, 36, 1, false);
+          const bodyMat = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(colorHex),
+            transparent: true,
+            opacity: 0.24,
+            roughness: 0.1,
+            metalness: 0.1,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.08,
+            side: THREE.DoubleSide,
+          });
+          const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+          bodyMesh.position.y = -0.2;
+          jarGroup.add(bodyMesh);
+
+          // Glass Rim Highlight
+          const rimGeo = new THREE.TorusGeometry(1.74, 0.09, 16, 48);
+          const rimMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(colorHex),
+            emissive: new THREE.Color(colorHex),
+            emissiveIntensity: 0.35,
+            roughness: 0.2,
+            metalness: 0.5,
+          });
+          const rimMesh = new THREE.Mesh(rimGeo, rimMat);
+          rimMesh.rotation.x = Math.PI / 2;
+          rimMesh.position.y = 1.6;
+          jarGroup.add(rimMesh);
+
+          // Chunky 3D Lid
+          const lidGeo = new THREE.CylinderGeometry(1.38, 1.44, 0.65, 32);
+          const lidMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(colorHex),
+            roughness: 0.25,
+            metalness: 0.7,
+          });
+          const lidMesh = new THREE.Mesh(lidGeo, lidMat);
+          lidMesh.position.y = 1.98;
+          jarGroup.add(lidMesh);
+
+          // Inner Base Glow Disc
+          const baseGeo = new THREE.CircleGeometry(1.7, 32);
+          const baseMat = new THREE.MeshBasicMaterial({
+            color: new THREE.Color(colorHex),
+            transparent: true,
+            opacity: 0.32,
+          });
+          const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+          baseMesh.rotation.x = -Math.PI / 2;
+          baseMesh.position.y = -1.96;
+          jarGroup.add(baseMesh);
+
+          // Save refs for dynamic updates
+          stateRef.current.scene = scene;
+          stateRef.current.jarGroup = jarGroup;
+          stateRef.current.bodyMat = bodyMat;
+          stateRef.current.lidMat = lidMat;
+          stateRef.current.rimMat = rimMat;
+          stateRef.current.baseMat = baseMat;
+
+          // Resize handler
+          const onResize = () => {
+            const w = el.clientWidth || 320;
+            camera.aspect = w / height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, height);
+          };
+          window.addEventListener("resize", onResize);
+
+          // Animation loop
+          let animId;
+          const clock = new THREE.Clock();
+          const animate = () => {
+            animId = requestAnimationFrame(animate);
+            const t = clock.getElapsedTime();
+            const st = stateRef.current;
+
+            // Smooth drag rotation + gentle idle spin
+            if (!st.isDragging) st.targetRotY += 0.005;
+            st.rotY += (st.targetRotY - st.rotY) * 0.08;
+            st.rotX += (st.targetRotX - st.rotX) * 0.08;
+
+            // Shake wobble
+            const shakeWobble = Math.sin(t * 28) * st.shakeVel * 0.28;
+            st.shakeVel *= 0.93;
+
+            jarGroup.rotation.y = st.rotY;
+            jarGroup.rotation.x = st.rotX;
+            jarGroup.rotation.z = shakeWobble;
+            jarGroup.position.y = Math.sin(t * 1.6) * 0.12;
+
+            // Update floating 3D emoji stickers inside
+            st.sprites.forEach((sp) => {
+              const d = sp.userData;
+              if (st.shakeVel > 0.05) {
+                d.vy += (Math.random() - 0.35) * 0.14 * st.shakeVel;
+                d.vx += (Math.random() - 0.5) * 0.12 * st.shakeVel;
+                d.vz += (Math.random() - 0.5) * 0.12 * st.shakeVel;
+              }
+              // Gentle gravity / settle toward target height
+              d.vy += (d.baseY - sp.position.y) * 0.04;
+              d.vx += (d.baseX - sp.position.x) * 0.04;
+              d.vz += (d.baseZ - sp.position.z) * 0.04;
+
+              // Damping
+              d.vx *= 0.88;
+              d.vy *= 0.88;
+              d.vz *= 0.88;
+
+              sp.position.x += d.vx;
+              sp.position.y += d.vy + Math.sin(t * 2.2 + d.phase) * 0.004;
+              sp.position.z += d.vz;
+            });
+
+            renderer.render(scene, camera);
+          };
+          animate();
+
+          return () => {
+            cancelAnimationFrame(animId);
+            window.removeEventListener("resize", onResize);
+            renderer.dispose();
+          };
+        }, []);
+
+        // Update skin color dynamically
+        useEffect(() => {
+          const st = stateRef.current;
+          const c = new THREE.Color(colorHex);
+          if (st.bodyMat) st.bodyMat.color.copy(c);
+          if (st.lidMat) st.lidMat.color.copy(c);
+          if (st.rimMat) {
+            st.rimMat.color.copy(c);
+            st.rimMat.emissive.copy(c);
+          }
+          if (st.baseMat) st.baseMat.color.copy(c);
+        }, [colorHex]);
+
+        // Populate / update stickers inside 3D jar
+        useEffect(() => {
+          const st = stateRef.current;
+          if (!st.jarGroup) return;
+
+          // Clear old sprites
+          st.sprites.forEach((sp) => st.jarGroup.remove(sp));
+          st.sprites = [];
+
+          const list = stickers.slice(-36);
+          list.forEach((emoji, i) => {
+            const mat = new THREE.SpriteMaterial({
+              map: getEmojiTexture(emoji),
+              transparent: true,
+            });
+            const sp = new THREE.Sprite(mat);
+            const scale = SPECIAL.includes(emoji) ? 0.72 : 0.58;
+            sp.scale.set(scale, scale, 1);
+
+            const angle = i * 2.39996; // Golden angle distribution
+            const radius = 0.25 + ((i * 7) % 10) * 0.105;
+            const y = -1.6 + Math.floor(i / 6) * 0.48 + (Math.random() - 0.5) * 0.15;
+            const x = Math.cos(angle) * radius;
+            const z = Math.sin(angle) * radius;
+
+            sp.position.set(x, y, z);
+            sp.userData = {
+              baseX: x,
+              baseY: Math.min(1.2, y),
+              baseZ: z,
+              vx: 0,
+              vy: 0.12,
+              vz: 0,
+              phase: i * 0.9,
+            };
+            st.jarGroup.add(sp);
+            st.sprites.push(sp);
+          });
+        }, [stickers.join(",")]);
+
+        // Trigger shake burst
+        useEffect(() => {
+          if (shake > 0) {
+            stateRef.current.shakeVel = 1.6;
+            navigator.vibrate?.(100);
+          }
+        }, [shake]);
+
+        // Drag handlers for 3D Orbit
+        const onPointerDown = (e) => {
+          const st = stateRef.current;
+          st.isDragging = true;
+          st.lastX = e.clientX;
+          st.lastY = e.clientY;
+        };
+        const onPointerMove = (e) => {
+          const st = stateRef.current;
+          if (!st.isDragging) return;
+          const dx = e.clientX - st.lastX;
+          const dy = e.clientY - st.lastY;
+          st.targetRotY += dx * 0.012;
+          st.targetRotX = Math.max(-0.5, Math.min(0.65, st.targetRotX + dy * 0.008));
+          st.lastX = e.clientX;
+          st.lastY = e.clientY;
+        };
+        const onPointerUp = () => {
+          stateRef.current.isDragging = false;
+        };
+
+        return (
+          <div className="relative select-none">
+            <div
+              ref={mountRef}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerLeave={onPointerUp}
+              onClick={onTap}
+              className="w-full h-[320px] cursor-grab active:cursor-grabbing touch-none"
+              role="img"
+              aria-label={`Interactive 3D jar holding ${stickers.length} messages. Drag to rotate.`}
+            />
+            <div className="text-xs opacity-65 -mt-3">
+              Drag to spin the 3D jar · Tap to shake ✨
+            </div>
+          </div>
+        );
+      }
 
       function Countdown({ to }) {
         const [now, setNow] = useState(Date.now());
@@ -224,99 +689,42 @@ language sql security definer set search_path=public as $$
               ["min", (s / 60) % 60],
               ["sec", s % 60],
             ].map(([l, v]) => (
-              <div key={l} className="glass py-2">
-                <b className="text-2xl tabular-nums">{Math.floor(v)}</b>
-                <div className="text-xs opacity-70">{l}</div>
-              </div>
+              <motion.div
+                key={l}
+                whileHover={{ y: -3, scale: 1.03 }}
+                className="glass py-2.5"
+              >
+                <b className="text-2xl tabular-nums font-bold">
+                  {Math.floor(v)}
+                </b>
+                <div className="text-[11px] uppercase tracking-wider opacity-75">
+                  {l}
+                </div>
+              </motion.div>
             ))}
           </div>
         );
       }
 
-      /* The glass jar. Animation: stickers spring in and settle from the bottom up;
-   shaking rocks the jar and makes every sticker hop. */
-      function Jar({ stickers, skin = 0, shake = 0 }) {
-        const ctl = useAnimationControls(),
-          color = SKINS[skin][2];
-        useEffect(() => {
-          if (shake) {
-            ctl.start({
-              rotate: [0, -9, 8, -6, 4, 0],
-              transition: { duration: 0.7 },
-            });
-            navigator.vibrate?.(120);
-          }
-        }, [shake]);
-        return (
-          <motion.div
-            animate={ctl}
-            className="relative mx-auto w-52 h-72"
-            role="img"
-            aria-label={`Jar holding ${stickers.length} messages`}
-          >
-            <div
-              className="absolute top-0 inset-x-10 h-8 rounded-xl"
-              style={{
-                background: `linear-gradient(90deg,${color},#f5e6c8,${color})`,
-              }}
-            />
-            <div
-              className="absolute top-7 bottom-0 inset-x-0 overflow-hidden border-2"
-              style={{
-                borderRadius: "52px 52px 64px 64px",
-                borderColor: color,
-                background: `linear-gradient(120deg,${color}33,#ffffff08 50%,${color}22)`,
-                boxShadow: `0 0 60px ${color}55, inset 0 0 30px ${color}44`,
-              }}
-            >
-              {stickers.slice(-42).map((s, i) => (
-                <motion.span
-                  key={i + "-" + shake}
-                  className={
-                    "absolute text-2xl " + (SPECIAL.includes(s) ? "glow" : "")
-                  }
-                  style={{
-                    left: 12 + (i % 6) * 29 + (Math.floor(i / 6) % 2) * 7,
-                    bottom: 8 + Math.floor(i / 6) * 31,
-                  }}
-                  initial={{ y: shake ? -30 - (i % 5) * 12 : -260, rotate: 0 }}
-                  animate={{ y: 0, rotate: ((i * 47) % 50) - 25 }}
-                  transition={{
-                    type: "spring",
-                    bounce: 0.45,
-                    delay: shake ? 0 : i * 0.05,
-                  }}
-                >
-                  {s}
-                </motion.span>
-              ))}
-              <div className="absolute left-4 top-6 w-3 h-32 rounded-full bg-white/25" />
-            </div>
-          </motion.div>
-        );
-      }
-
-      /* ---------- 1. Landing. Idea: stickers drop into a sample jar on load ---------- */
+      /* ---------- 1. Landing ---------- */
       function Landing() {
         const [shake, setShake] = useState(0);
         return (
-          <div className="space-y-6 text-center">
-            <h1 className="text-5xl">Fill My SmartJar</h1>
-            <p className="text-lg opacity-85">
-              Your favourite people drop in notes, voices and songs. You hear
-              them when the new year arrives.
-            </p>
-            <button
-              className="w-full"
-              onClick={() => setShake((n) => n + 1)}
-              aria-label="Shake the sample jar"
-            >
-              <Jar
-                skin={1}
-                shake={shake}
-                stickers={[...STICKERS, ...SPECIAL, ...STICKERS]}
-              />
-            </button>
+          <div className="space-y-5 text-center">
+            <div className="space-y-2">
+              <span className="playground-pill">✨ 3D Playground Edition</span>
+              <h1 className="text-5xl font-bold">Fill My SmartJar</h1>
+              <p className="text-base opacity-85 max-w-xs mx-auto">
+                Your favourite people drop in notes, voices & songs. Spin the
+                jar now, open it on New Year’s Day.
+              </p>
+            </div>
+            <Jar3D
+              skin={1}
+              shake={shake}
+              onTap={() => setShake((n) => n + 1)}
+              stickers={[...STICKERS, ...SPECIAL, ...STICKERS]}
+            />
             <Countdown to={testEnd} />
             <button
               className="btn"
@@ -324,12 +732,12 @@ language sql security definer set search_path=public as $$
             >
               {localStorage.getItem("testmine2")
                 ? "Open my jar"
-                : "Make my jar"}
+                : "Make my 3D jar"}
             </button>
-            <ol className="glass p-5 text-left space-y-2 list-decimal list-inside">
+            <ol className="glass p-5 text-left space-y-2 list-decimal list-inside text-sm">
               <li>Make a jar with your name.</li>
               <li>Send your link to friends and family.</li>
-              <li>Open every message on New Year’s Day.</li>
+              <li>Pop it open on New Year’s Day.</li>
             </ol>
           </div>
         );
@@ -346,7 +754,7 @@ language sql security definer set search_path=public as $$
             const c = await api("create_capsule", {
               p_name: name.trim(),
               p_open: new Date(
-                Date.now() + 60 * 1000,
+                Date.now() + 60 * 1000
               ).toISOString() /* TEST: opens in 1 minute */,
             });
             localStorage.setItem("testmine2", `/o/${c.id}/${c.key}`);
@@ -357,28 +765,31 @@ language sql security definer set search_path=public as $$
           }
         };
         return (
-          <div className="space-y-5">
-            <h2 className="text-4xl">Whose jar is this?</h2>
-            <Jar
-              stickers={name ? [..."✨".repeat(Math.min(name.length, 18))] : []}
+          <div className="space-y-5 text-center">
+            <h2 className="text-4xl font-bold">Whose jar is this?</h2>
+            <Jar3D
+              stickers={name ? [..."✨".repeat(Math.min(name.length, 18))] : ["💛"]}
             />
-            <label className="block">
-              Your name
-              <input
-                className="field mt-1"
-                maxLength="40"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <button
-              className="btn"
-              disabled={!name.trim() || busy}
-              onClick={make}
-            >
-              {busy ? "Making your jar…" : "Make my jar"}
-            </button>
-            <p role="alert">{err}</p>
+            <div className="glass p-5 space-y-4 text-left">
+              <label className="block font-semibold text-sm">
+                Your name
+                <input
+                  className="field mt-1.5"
+                  maxLength="40"
+                  placeholder="e.g. Alex"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+              <button
+                className="btn"
+                disabled={!name.trim() || busy}
+                onClick={make}
+              >
+                {busy ? "Making your jar…" : "Make my jar"}
+              </button>
+              {err && <p role="alert" className="text-rose-300 text-sm">{err}</p>}
+            </div>
           </div>
         );
       }
@@ -398,7 +809,7 @@ language sql security definer set search_path=public as $$
           () => () => {
             if (rec.current?.state === "recording") rec.current.stop();
           },
-          [],
+          []
         );
         const toggle = async () => {
           if (on) return rec.current.stop();
@@ -419,20 +830,20 @@ language sql security definer set search_path=public as $$
             };
             const timer = setTimeout(
               () => r.state === "recording" && r.stop(),
-              30000,
+              30000
             );
             r.start();
             setOn(true);
             setErr("");
           } catch {
             setErr(
-              "Microphone unavailable. Allow access in your browser and try again.",
+              "Microphone unavailable. Allow access in your browser and try again."
             );
           }
         };
         return (
           <div className="space-y-2">
-            <button className="field" onClick={toggle}>
+            <button type="button" className="field" onClick={toggle}>
               {on
                 ? "⏹ Stop recording"
                 : value
@@ -440,7 +851,7 @@ language sql security definer set search_path=public as $$
                   : "🎙 Record a voice message (30s)"}
             </button>
             {value && <audio controls src={value} className="w-full" />}
-            <p role="alert">{err}</p>
+            {err && <p role="alert" className="text-sm text-rose-300">{err}</p>}
           </div>
         );
       }
@@ -456,7 +867,7 @@ language sql security definer set search_path=public as $$
         return c.toDataURL("image/jpeg", 0.7);
       }
 
-      /* ---------- 3. Friend page. Idea: your sticker drops into the jar after sealing ---------- */
+      /* ---------- 3. Friend page ---------- */
       function Friend({ id }) {
         const blank = {
           author: "",
@@ -479,16 +890,24 @@ language sql security definer set search_path=public as $$
         useEffect(() => {
           refresh();
         }, [id]);
-        if (jar === undefined) return <p>Finding the jar…</p>;
+        if (jar === undefined) return <p className="text-center">Finding the jar…</p>;
         if (!jar)
-          return <p>No jar found. Ask your friend to send the link again.</p>;
+          return (
+            <p className="glass p-5 text-center">
+              No jar found. Ask your friend to send the link again.
+            </p>
+          );
         if (new Date() >= new Date(jar.open_at))
-          return <p>This jar has closed for new messages.</p>;
+          return (
+            <p className="glass p-5 text-center">
+              This jar has closed for new messages.
+            </p>
+          );
         const set = (k, v) => setM((x) => ({ ...x, [k]: v }));
         const songOk =
           !m.song ||
           /^https:\/\/(open\.spotify\.com|music\.apple\.com|music\.youtube\.com)\//.test(
-            m.song,
+            m.song
           );
         const send = async () => {
           setBusy(true);
@@ -512,8 +931,8 @@ language sql security definer set search_path=public as $$
         if (sent)
           return (
             <div className="text-center space-y-5">
-              <h2 className="text-4xl">Sealed inside 💛</h2>
-              <Jar stickers={jar.stickers} />
+              <h2 className="text-4xl font-bold">Sealed inside 💛</h2>
+              <Jar3D stickers={jar.stickers} shake={1} />
               <p>{jar.name} can read it on New Year’s Day.</p>
               <button
                 className="btn"
@@ -527,106 +946,112 @@ language sql security definer set search_path=public as $$
           );
         return (
           <div className="space-y-4">
-            <h2 className="text-4xl">Leave something for {jar.name}</h2>
-            <p>
+            <h2 className="text-4xl font-bold text-center">
+              Leave something for {jar.name}
+            </h2>
+            <p className="text-center opacity-80">
               {jar.stickers.length} inside so far. Only {jar.name} can open it.
             </p>
-            <textarea
-              className="field"
-              rows="4"
-              maxLength="1000"
-              aria-label="Your note"
-              placeholder="A memory from this year, or a wish for the next"
-              value={m.note}
-              onChange={(e) => set("note", e.target.value)}
-            />
-            <input
-              className="field"
-              aria-label="Your name"
-              maxLength="40"
-              placeholder="Your name"
-              disabled={anon}
-              value={m.author}
-              onChange={(e) => set("author", e.target.value)}
-            />
-            <label className="flex gap-2">
+            <div className="glass p-5 space-y-4">
+              <textarea
+                className="field"
+                rows="4"
+                maxLength="1000"
+                aria-label="Your note"
+                placeholder="A memory from this year, or a wish for the next..."
+                value={m.note}
+                onChange={(e) => set("note", e.target.value)}
+              />
               <input
-                type="checkbox"
-                checked={anon}
-                onChange={(e) => setAnon(e.target.checked)}
+                className="field"
+                aria-label="Your name"
+                maxLength="40"
+                placeholder="Your name"
+                disabled={anon}
+                value={m.author}
+                onChange={(e) => set("author", e.target.value)}
               />
-              Send anonymously
-            </label>
-            <input
-              className="field"
-              aria-label="Song link"
-              placeholder="Spotify, Apple Music or YouTube Music link"
-              value={m.song}
-              onChange={(e) => set("song", e.target.value.trim())}
-            />
-            {!songOk && (
-              <p>Paste a full https link from one of those three services.</p>
-            )}
-            <label className="field block">
-              📷 {m.photo ? "Change photo" : "Add a photo"}
+              <label className="flex gap-2 items-center text-sm cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={anon}
+                  onChange={(e) => setAnon(e.target.checked)}
+                />
+                Send anonymously
+              </label>
               <input
-                type="file"
-                accept="image/*"
-                className="sr-only"
-                onChange={async (e) => {
-                  try {
-                    if (e.target.files[0])
-                      set("photo", await shrink(e.target.files[0]));
-                  } catch {
-                    setErr("That photo couldn’t be read. Try a JPG or PNG.");
-                  }
-                }}
+                className="field"
+                aria-label="Song link"
+                placeholder="Spotify, Apple Music or YouTube Music link"
+                value={m.song}
+                onChange={(e) => set("song", e.target.value.trim())}
               />
-            </label>
-            {m.photo && (
-              <img
-                src={m.photo}
-                alt="Your chosen photo"
-                className="rounded-2xl"
-              />
-            )}
-            <Recorder value={m.voice} onChange={(v) => set("voice", v)} />
-            <fieldset>
-              <legend className="mb-2">
-                Pick a sticker. The last four shimmer.
-              </legend>
-              <div className="grid grid-cols-6 gap-2">
-                {[...STICKERS, ...SPECIAL].map((s) => (
-                  <motion.button
-                    key={s}
-                    whileTap={{ scale: 1.4, rotate: 15 }}
-                    aria-pressed={m.sticker === s}
-                    onClick={() => set("sticker", s)}
-                    className={
-                      "text-2xl py-2 glass " +
-                      (m.sticker === s ? "!bg-amber-200/40 " : "") +
-                      (SPECIAL.includes(s) ? "glow" : "")
+              {!songOk && (
+                <p className="text-rose-300 text-xs">
+                  Paste a full https link from one of those three services.
+                </p>
+              )}
+              <label className="field block cursor-pointer text-center">
+                📷 {m.photo ? "Change photo" : "Add a photo"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={async (e) => {
+                    try {
+                      if (e.target.files[0])
+                        set("photo", await shrink(e.target.files[0]));
+                    } catch {
+                      setErr("That photo couldn’t be read. Try a JPG or PNG.");
                     }
-                  >
-                    {s}
-                  </motion.button>
-                ))}
-              </div>
-            </fieldset>
-            <button
-              className="btn"
-              disabled={!m.note.trim() || !songOk || busy}
-              onClick={send}
-            >
-              {busy ? "Sealing…" : "Seal it in the jar"}
-            </button>
-            <p role="alert">{err}</p>
+                  }}
+                />
+              </label>
+              {m.photo && (
+                <img
+                  src={m.photo}
+                  alt="Your chosen photo"
+                  className="rounded-2xl w-full"
+                />
+              )}
+              <Recorder value={m.voice} onChange={(v) => set("voice", v)} />
+              <fieldset>
+                <legend className="mb-2 text-sm font-semibold">
+                  Pick a 3D sticker. The last four shimmer.
+                </legend>
+                <div className="grid grid-cols-6 gap-2">
+                  {[...STICKERS, ...SPECIAL].map((s) => (
+                    <motion.button
+                      key={s}
+                      type="button"
+                      whileTap={{ scale: 1.35, rotate: 12 }}
+                      aria-pressed={m.sticker === s}
+                      onClick={() => set("sticker", s)}
+                      className={
+                        "text-2xl py-2 glass " +
+                        (m.sticker === s ? "!bg-amber-200/40 !border-amber-300 " : "") +
+                        (SPECIAL.includes(s) ? "glow" : "")
+                      }
+                    >
+                      {s}
+                    </motion.button>
+                  ))}
+                </div>
+              </fieldset>
+              <button
+                className="btn"
+                disabled={!m.note.trim() || !songOk || busy}
+                onClick={send}
+              >
+                {busy ? "Sealing…" : "Seal it in the jar"}
+              </button>
+              {err && <p role="alert" className="text-rose-300 text-sm">{err}</p>}
+            </div>
           </div>
         );
       }
 
-      /* ---------- Share sheet: apps, picture card, copy link ---------- */
-      // Draws a personalised 1200x630 card in the browser
+      /* ---------- Share sheet ---------- */
       async function makeCard(name) {
         const c = document.createElement("canvas");
         c.width = 1200;
@@ -659,10 +1084,10 @@ language sql security definer set search_path=public as $$
           "🔮",
           "🎉",
         ].forEach((e, i) =>
-          x.fillText(e, 820 + (i % 4) * 72, 535 - Math.floor(i / 4) * 78),
+          x.fillText(e, 820 + (i % 4) * 72, 535 - Math.floor(i / 4) * 78)
         );
         x.fillStyle = "#fffaf5";
-        x.font = "76px Gloock, serif";
+        x.font = "76px Fredoka, Gloock, serif";
         x.fillText("Leave me a note", 70, 230);
         x.fillText("for " + (new Date().getFullYear() + 1), 70, 325);
         x.fillStyle = "#f5e6c8";
@@ -681,7 +1106,6 @@ language sql security definer set search_path=public as $$
           [card, setCard] = useState(null),
           [preview, setPreview] = useState(""),
           [status, setStatus] = useState("");
-        // Make the card when the sheet opens, so sharing is instant on tap
         useEffect(() => {
           if (!open) return;
           let url;
@@ -719,7 +1143,7 @@ language sql security definer set search_path=public as $$
               data.files = [card];
             if (!navigator.share)
               return setStatus(
-                "Sharing isn’t supported here. Pick an app or copy the link.",
+                "Sharing isn’t supported here. Pick an app or copy the link."
               );
             await navigator.share(data);
           } catch (e) {
@@ -727,11 +1151,15 @@ language sql security definer set search_path=public as $$
               setStatus("Couldn’t share. Pick an app or copy the link.");
           }
         };
-        const copy = () =>
-          navigator.clipboard
-            .writeText(link)
-            .then(() => setStatus("Link copied"))
-            .catch(() => setStatus(link));
+        const copy = () => {
+          const el = document.createElement("textarea");
+          el.value = link;
+          document.body.appendChild(el);
+          el.select();
+          document.execCommand("copy");
+          document.body.removeChild(el);
+          setStatus("Link copied!");
+        };
         return (
           <>
             <button className="field" onClick={() => setOpen(true)}>
@@ -740,7 +1168,7 @@ language sql security definer set search_path=public as $$
             {open &&
               ReactDOM.createPortal(
                 <div
-                  className="fixed inset-0 z-50 flex items-end justify-center bg-black/60"
+                  className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-sm"
                   onClick={() => setOpen(false)}
                 >
                   <motion.div
@@ -749,14 +1177,14 @@ language sql security definer set search_path=public as $$
                     initial={{ y: 300 }}
                     animate={{ y: 0 }}
                     onClick={(e) => e.stopPropagation()}
-                    className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-t-3xl p-5 space-y-3 text-center"
+                    className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-t-3xl p-5 space-y-3 text-center glass"
                     style={{ background: "#171d4a" }}
                   >
                     {preview && (
                       <img
                         src={preview}
                         alt="Your share card"
-                        className="rounded-2xl"
+                        className="rounded-2xl w-full"
                       />
                     )}
                     <button className="btn" onClick={shareNative}>
@@ -779,24 +1207,24 @@ language sql security definer set search_path=public as $$
                     <button className="field" onClick={copy}>
                       Copy link
                     </button>
-                    <p role="status" className="break-all">
+                    <p role="status" className="break-all text-sm text-amber-200">
                       {status}
                     </p>
                     <button
-                      className="underline"
+                      className="underline text-sm"
                       onClick={() => setOpen(false)}
                     >
                       Close
                     </button>
                   </motion.div>
                 </div>,
-                document.body,
+                document.body
               )}
           </>
         );
       }
 
-      /* ---------- In-card song player. Autoplay is attempted; browsers may block it ---------- */
+      /* ---------- In-card song player ---------- */
       function Song({ url, autoPlay }) {
         const box = useRef(),
           u = new URL(url);
@@ -819,7 +1247,7 @@ language sql security definer set search_path=public as $$
               (c) => {
                 ctrl = c;
                 if (autoPlay) c.addListener("ready", () => c.play());
-              },
+              }
             );
           };
           if (window.spotifyAPI) make(window.spotifyAPI);
@@ -876,7 +1304,7 @@ language sql security definer set search_path=public as $$
         );
       }
 
-      /* ---------- 4 + 5. Owner: sealed dashboard, then the opening ---------- */
+      /* ---------- 4 + 5. Owner ---------- */
       function Owner({ id, k }) {
         const [jar, setJar] = useState(),
           [msgs, setMsgs] = useState(null),
@@ -884,7 +1312,6 @@ language sql security definer set search_path=public as $$
           [shake, setShake] = useState(0),
           [skin, setSkin] = useState(+localStorage.getItem("skin" + id) || 0),
           [copied, setCopied] = useState("");
-        // Refresh every 15s so new stickers drop in while you watch
         useEffect(() => {
           const f = () =>
             api("get_capsule", { p_id: id })
@@ -894,7 +1321,6 @@ language sql security definer set search_path=public as $$
           const t = setInterval(f, 15000);
           return () => clearInterval(t);
         }, [id]);
-        // Physical shake on phones
         useEffect(() => {
           let last = 0;
           const f = (e) => {
@@ -911,9 +1337,13 @@ language sql security definer set search_path=public as $$
           addEventListener("devicemotion", f);
           return () => removeEventListener("devicemotion", f);
         }, []);
-        if (jar === undefined) return <p>Fetching your jar…</p>;
+        if (jar === undefined) return <p className="text-center">Fetching your jar…</p>;
         if (!jar)
-          return <p>No jar found. Check that you used your private link.</p>;
+          return (
+            <p className="glass p-5 text-center">
+              No jar found. Check that you used your private link.
+            </p>
+          );
         const doShake = () => {
           window.DeviceMotionEvent?.requestPermission?.().catch(() => {});
           setShake((n) => n + 1);
@@ -923,19 +1353,22 @@ language sql security definer set search_path=public as $$
             setMsgs(await api("open_capsule", { p_id: id, p_key: k }));
           } catch {
             setCopied(
-              "Couldn’t open the jar. Check your connection and try again.",
+              "Couldn’t open the jar. Check your connection and try again."
             );
           }
         };
         const ready = new Date() >= new Date(jar.open_at);
         const link = `${location.href.split("#")[0]}#/c/${id}`;
-        const copy = (text, msg) =>
-          navigator.clipboard
-            .writeText(text)
-            .then(() => setCopied(msg))
-            .catch(() => setCopied(text));
+        const copy = (text, msg) => {
+          const el = document.createElement("textarea");
+          el.value = text;
+          document.body.appendChild(el);
+          el.select();
+          document.execCommand("copy");
+          document.body.removeChild(el);
+          setCopied(msg);
+        };
 
-        /* Opening: confetti burst, then one card at a time, flipping in */
         if (msgs) {
           const m = msgs[i];
           return (
@@ -944,7 +1377,7 @@ language sql security definer set search_path=public as $$
                 <motion.span
                   key={n}
                   aria-hidden
-                  className="fixed pointer-events-none left-1/2 top-1/3 text-2xl"
+                  className="fixed pointer-events-none left-1/2 top-1/3 text-2xl z-50"
                   initial={{ x: 0, y: 0, opacity: 1 }}
                   animate={{
                     x: Math.cos(n) * (90 + n * 6),
@@ -957,9 +1390,11 @@ language sql security definer set search_path=public as $$
                   {SPECIAL[n % 4]}
                 </motion.span>
               ))}
-              <h2 className="text-4xl">Happy New Year, {jar.name}</h2>
+              <h2 className="text-4xl font-bold">Happy New Year, {jar.name}</h2>
               {!m ? (
-                <p>No messages this time. Share your link early next year.</p>
+                <p className="glass p-5">
+                  No messages this time. Share your link early next year.
+                </p>
               ) : (
                 <>
                   <AnimatePresence mode="wait">
@@ -976,19 +1411,19 @@ language sql security definer set search_path=public as $$
                         <img
                           src={m.photo}
                           alt="Shared memory"
-                          className="rounded-2xl"
+                          className="rounded-2xl w-full"
                         />
                       )}
                       {m.voice && (
                         <audio controls src={m.voice} className="w-full" />
                       )}
                       {m.song && <Song url={m.song} autoPlay={!m.voice} />}
-                      <p className="opacity-70">
+                      <p className="opacity-70 text-sm">
                         From {m.author || "someone who loves a mystery"}
                       </p>
                     </motion.article>
                   </AnimatePresence>
-                  <p>
+                  <p className="text-sm opacity-80">
                     {i + 1} of {msgs.length}
                   </p>
                   <button
@@ -1008,11 +1443,16 @@ language sql security definer set search_path=public as $$
         const n = jar.stickers.length;
         return (
           <div className="space-y-5 text-center">
-            <h2 className="text-4xl">
-              {jar.name}’s jar is {ready ? "ready" : "sealed"}
+            <h2 className="text-4xl font-bold">
+              {jar.name}’s jar is {ready ? "ready!" : "sealed"}
             </h2>
-            <Jar stickers={jar.stickers} skin={skin} shake={shake} />
-            <p className="text-xl">
+            <Jar3D
+              stickers={jar.stickers}
+              skin={skin}
+              shake={shake}
+              onTap={doShake}
+            />
+            <p className="text-xl font-semibold">
               {n} {n === 1 ? "message" : "messages"} waiting
             </p>
             {ready ? (
@@ -1023,7 +1463,7 @@ language sql security definer set search_path=public as $$
               <>
                 <Countdown to={jar.open_at} />
                 <button className="btn" onClick={doShake}>
-                  Shake the jar
+                  Shake the 3D jar
                 </button>
                 <ShareJar name={jar.name} link={link} />
                 <button
@@ -1031,7 +1471,7 @@ language sql security definer set search_path=public as $$
                   onClick={() =>
                     copy(
                       location.href,
-                      "Private link copied. Keep it to yourself.",
+                      "Private link copied. Keep it to yourself."
                     )
                   }
                 >
@@ -1039,9 +1479,7 @@ language sql security definer set search_path=public as $$
                 </button>
               </>
             )}
-            <p role="status" className="break-all">
-              {copied}
-            </p>
+            {copied && <p role="status" className="break-all text-sm text-amber-200">{copied}</p>}
             <div className="grid grid-cols-2 gap-2">
               {SKINS.map(([name, need, c], x) => (
                 <button
@@ -1052,12 +1490,14 @@ language sql security definer set search_path=public as $$
                     setSkin(x);
                     localStorage.setItem("skin" + id, x);
                   }}
-                  className="glass p-3 disabled:opacity-40"
+                  className="glass p-3 disabled:opacity-40 text-sm font-semibold"
                   style={{ borderColor: skin === x ? c : undefined }}
                 >
                   {name}
                   {n < need && (
-                    <small className="block">unlocks at {need}</small>
+                    <small className="block opacity-75 font-normal">
+                      unlocks at {need}
+                    </small>
                   )}
                 </button>
               ))}
@@ -1071,7 +1511,7 @@ language sql security definer set search_path=public as $$
         );
       }
 
-      /* ---------- Hash router with soft page transitions ---------- */
+      /* ---------- Hash router ---------- */
       function App() {
         const [hash, setHash] = useState(location.hash);
         useEffect(() => {
@@ -1086,21 +1526,28 @@ language sql security definer set search_path=public as $$
           mine = localStorage.getItem("testmine2");
         return (
           <MotionConfig reducedMotion="user">
-            <main className="max-w-md mx-auto px-5 py-6 overflow-x-hidden">
-              <nav className="flex justify-between text-sm mb-6">
-                <a href="#/">SmartJar</a>
-                {mine && <a href={"#" + mine}>My jar</a>}
+            <main className="max-w-md mx-auto px-5 py-6 overflow-x-hidden relative z-10">
+              <nav className="flex justify-between items-center text-sm mb-6 glass px-4 py-2.5">
+                <a href="#/" className="font-bold tracking-tight flex items-center gap-1.5">
+                  🫙 SmartJar 3D
+                </a>
+                {mine && (
+                  <a href={"#" + mine} className="font-semibold text-amber-200">
+                    My jar →
+                  </a>
+                )}
               </nav>
               {!db && (
-                <p className="glass p-3 text-sm mb-5">
+                <p className="glass p-3 text-xs mb-5 text-center">
                   Demo mode: jars are saved in this browser only. Add your
                   Supabase keys to share them.
                 </p>
               )}
               <motion.div
                 key={hash}
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
+                initial={{ opacity: 0, y: 18, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: 0.35 }}
               >
                 {page === "new" ? (
                   <Create />
