@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Fill My SmartJar</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Gloock&family=Figtree:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/framer-motion@11.11.17/dist/framer-motion.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.25.9/babel.min.js"></script>
+    <style>
+      body {
+        font-family: Figtree, system-ui, sans-serif;
+        color: #fffaf5;
+        min-height: 100vh;
+        background:
+          radial-gradient(circle at 80% 0, #5b3d6e 0, transparent 45%),
+          radial-gradient(circle at 0 90%, #6b4a58 0, transparent 40%), #0b1236;
+        background-attachment: fixed;
+      }
+      h1,
+      h2 {
+        font-family: Gloock, Georgia, serif;
+        line-height: 1.1;
+      }
+      .glass {
+        background: rgba(255, 250, 245, 0.08);
+        border: 1px solid rgba(245, 230, 200, 0.22);
+        backdrop-filter: blur(14px);
+        border-radius: 24px;
+      }
+      .btn {
+        display: block;
+        width: 100%;
+        padding: 14px 20px;
+        border-radius: 99px;
+        font-weight: 700;
+        background: linear-gradient(100deg, #e9c46a, #f5e6c8, #f4b6c2);
+        color: #0b1236;
+      }
+      .btn:disabled {
+        opacity: 0.5;
+      }
+      .field {
+        width: 100%;
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: rgba(0, 0, 0, 0.25);
+        border: 1px solid rgba(245, 230, 200, 0.25);
+        color: #fff;
+      }
+      :focus-visible {
+        outline: 3px solid #e9c46a;
+        outline-offset: 2px;
+      }
+      .glow {
+        animation: glow 1.8s ease-in-out infinite alternate;
+      }
+      @keyframes glow {
+        to {
+          filter: drop-shadow(0 0 10px #ffe08a) brightness(1.3);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .glow {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <!-- ============ SUPABASE SETUP: run once in the SQL editor ============
+create table capsules(id uuid primary key default gen_random_uuid(),
+  owner_key uuid not null default gen_random_uuid(),
+  name text not null check(char_length(name) between 1 and 40),
+  open_at timestamptz not null);
+create table messages(id bigint generated always as identity primary key,
+  capsule_id uuid not null references capsules on delete cascade,
+  author text check(char_length(author)<=40),
+  note text not null check(char_length(note) between 1 and 1000),
+  sticker text not null check(char_length(sticker)<=8),
+  song text check(song ~ '^https://(open\.spotify\.com|music\.apple\.com|music\.youtube\.com)/'),
+  photo text check(photo like 'data:image/%' and length(photo)<700000),
+  voice text check(voice like 'data:audio/%' and length(voice)<1500000),
+  created_at timestamptz default now());
+-- RLS with NO policies: the browser cannot read or write tables directly.
+alter table capsules enable row level security;
+alter table messages enable row level security;
+
+create function create_capsule(p_name text,p_open timestamptz) returns json
+language sql security definer set search_path=public as $$
+  insert into capsules(name,open_at) values(p_name,p_open)
+  returning json_build_object('id',id,'key',owner_key) $$;
+
+create function get_capsule(p_id uuid) returns json
+language sql security definer set search_path=public as $$
+  select json_build_object('name',name,'open_at',open_at,'stickers',
+   coalesce((select json_agg(sticker order by id) from messages where capsule_id=p_id),'[]'))
+  from capsules where id=p_id $$;
+
+create function add_message(p_id uuid,m json) returns void
+language plpgsql security definer set search_path=public as $$
+begin
+  if not exists(select 1 from capsules where id=p_id and now()<open_at)
+    then raise exception 'This jar is closed'; end if;
+  if (select count(*) from messages where capsule_id=p_id)>=200
+    then raise exception 'This jar is full'; end if;
+  insert into messages(capsule_id,author,note,sticker,song,photo,voice)
+  values(p_id,m->>'author',m->>'note',m->>'sticker',m->>'song',m->>'photo',m->>'voice');
+end $$;
+
+-- The seal: needs the owner's key AND the date to have arrived.
+create function open_capsule(p_id uuid,p_key uuid) returns json
+language sql security definer set search_path=public as $$
+  select coalesce(json_agg(m order by m.id),'[]') from messages m
+  join capsules c on c.id=m.capsule_id
+  where c.id=p_id and c.owner_key=p_key and now()>=c.open_at $$;
+===================================================================== -->
+
+    <script type="text/babel">
+      const { useState, useEffect, useRef } = React;
+      const { motion, AnimatePresence, MotionConfig, useAnimationControls } =
+        Motion;
+
+      // 1. Paste your project values here. Left blank = demo mode (this browser only).
+      const SUPABASE_URL = "https://qxirlspbkhrlovucixcz.supabase.co",
+        SUPABASE_ANON_KEY = "sb_publishable_pi4YKQf4wc3yptldG16Stg_ZH3WjMna";
+      const db = SUPABASE_URL
+        ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+        : null;
+
+      /* ---------- Data layer: same calls for Supabase and demo ---------- */
+      const load = () => JSON.parse(localStorage.getItem("jar") || "{}");
+      const save = (d) => localStorage.setItem("jar", JSON.stringify(d));
+      const demo = {
+        create_capsule({ p_name, p_open }) {
+          const d = load(),
+            id = crypto.randomUUID(),
+            key = crypto.randomUUID();
+          d[id] = { name: p_name, open_at: p_open, key, msgs: [] };
+          save(d);
+          return { id, key };
+        },
+        get_capsule({ p_id }) {
+          const c = load()[p_id];
+          return c
+            ? {
+                name: c.name,
+                open_at: c.open_at,
+                stickers: c.msgs.map((m) => m.sticker),
+              }
+            : null;
+        },
+        add_message({ p_id, m }) {
+          const d = load();
+          d[p_id].msgs.push({ ...m, id: Date.now() });
+          save(d);
+        },
+        open_capsule({ p_id }) {
+          return load()[p_id]?.msgs || [];
+        },
+      };
+      async function api(fn, args) {
+        if (!db) return demo[fn](args);
+        const { data, error } = await db.rpc(fn, args);
+        if (error) throw error;
+        return data;
+      }
+
+      /* ---------- Shared pieces ---------- */
+      const STICKERS = ["💌", "🎉", "🥂", "💛", "🌸", "🍀", "🫶", "🎶"],
+        SPECIAL = ["🌟", "🎆", "👑", "🔮"];
+      const SKINS = [
+        ["Midnight", 0, "#8fa6ff"],
+        ["Champagne", 3, "#e9c46a"],
+        ["Blush", 7, "#f4b6c2"],
+        ["Aurora", 15, "#7ef0c8"],
+      ];
+      const nextNewYear = () =>
+        new Date(new Date().getFullYear() + 1, 0, 1).toISOString();
+      const go = (h) => (location.hash = h);
+
+      function Countdown({ to }) {
+        const [now, setNow] = useState(Date.now());
+        useEffect(() => {
+          const t = setInterval(() => setNow(Date.now()), 1000);
+          return () => clearInterval(t);
+        }, []);
+        const s = Math.max(0, Math.floor((new Date(to) - now) / 1000));
+        return (
+          <div className="grid grid-cols-4 gap-2 text-center">
+            {[
+              ["days", s / 86400],
+              ["hours", (s / 3600) % 24],
+              ["min", (s / 60) % 60],
+              ["sec", s % 60],
+            ].map(([l, v]) => (
+              <div key={l} className="glass py-2">
+                <b className="text-2xl tabular-nums">{Math.floor(v)}</b>
+                <div className="text-xs opacity-70">{l}</div>
+              </div>
+            ))}
+          </div>
+        );
+      }
+
+      /* The glass jar. Animation: stickers spring in and settle from the bottom up;
+   shaking rocks the jar and makes every sticker hop. */
+      function Jar({ stickers, skin = 0, shake = 0 }) {
+        const ctl = useAnimationControls(),
+          color = SKINS[skin][2];
+        useEffect(() => {
+          if (shake) {
+            ctl.start({
+              rotate: [0, -9, 8, -6, 4, 0],
+              transition: { duration: 0.7 },
+            });
+            navigator.vibrate?.(120);
+          }
+        }, [shake]);
+        return (
+          <motion.div
+            animate={ctl}
+            className="relative mx-auto w-52 h-72"
+            role="img"
+            aria-label={`Jar holding ${stickers.length} messages`}
+          >
+            <div
+              className="absolute top-0 inset-x-10 h-8 rounded-xl"
+              style={{
+                background: `linear-gradient(90deg,${color},#f5e6c8,${color})`,
+              }}
+            />
+            <div
+              className="absolute top-7 bottom-0 inset-x-0 overflow-hidden border-2"
+              style={{
+                borderRadius: "52px 52px 64px 64px",
+                borderColor: color,
+                background: `linear-gradient(120deg,${color}33,#ffffff08 50%,${color}22)`,
+                boxShadow: `0 0 60px ${color}55, inset 0 0 30px ${color}44`,
+              }}
+            >
+              {stickers.slice(-42).map((s, i) => (
+                <motion.span
+                  key={i + "-" + shake}
+                  className={
+                    "absolute text-2xl " + (SPECIAL.includes(s) ? "glow" : "")
+                  }
+                  style={{
+                    left: 12 + (i % 6) * 29 + (Math.floor(i / 6) % 2) * 7,
+                    bottom: 8 + Math.floor(i / 6) * 31,
+                  }}
+                  initial={{ y: shake ? -30 - (i % 5) * 12 : -260, rotate: 0 }}
+                  animate={{ y: 0, rotate: ((i * 47) % 50) - 25 }}
+                  transition={{
+                    type: "spring",
+                    bounce: 0.45,
+                    delay: shake ? 0 : i * 0.05,
+                  }}
+                >
+                  {s}
+                </motion.span>
+              ))}
+              <div className="absolute left-4 top-6 w-3 h-32 rounded-full bg-white/25" />
+            </div>
+          </motion.div>
+        );
+      }
+
+      /* ---------- 1. Landing. Idea: stickers drop into a sample jar on load ---------- */
+      function Landing() {
+        const [shake, setShake] = useState(0);
+        return (
+          <div className="space-y-6 text-center">
+            <h1 className="text-5xl">Fill My SmartJar</h1>
+            <p className="text-lg opacity-85">
+              Your favourite people drop in notes, voices and songs. You hear
+              them when the new year arrives.
+            </p>
+            <button
+              className="w-full"
+              onClick={() => setShake((n) => n + 1)}
+              aria-label="Shake the sample jar"
+            >
+              <Jar
+                skin={1}
+                shake={shake}
+                stickers={[...STICKERS, ...SPECIAL, ...STICKERS]}
+              />
+            </button>
+            <Countdown to={nextNewYear()} />
+            <button
+              className="btn"
+              onClick={() => go(localStorage.getItem("testmine") || "/new")}
+            >
+              {localStorage.getItem("testmine") ? "Open my jar" : "Make my jar"}
+            </button>
+            <ol className="glass p-5 text-left space-y-2 list-decimal list-inside">
+              <li>Make a jar with your name.</li>
+              <li>Send your link to friends and family.</li>
+              <li>Open every message on New Year’s Day.</li>
+            </ol>
+          </div>
+        );
+      }
+
+      /* ---------- 2. Create ---------- */
+      function Create() {
+        const [name, setName] = useState(""),
+          [busy, setBusy] = useState(false),
+          [err, setErr] = useState("");
+        const make = async () => {
+          setBusy(true);
+          try {
+            const c = await api("create_capsule", {
+              p_name: name.trim(),
+              p_open: new Date(Date.now() + 10 * 60 * 1000).toISOString() /* TEST: opens in 10 minutes */,
+            });
+            localStorage.setItem("testmine", `/o/${c.id}/${c.key}`);
+            go(`/o/${c.id}/${c.key}`);
+          } catch (e) {
+            setErr("Your jar wasn’t created. " + e.message);
+            setBusy(false);
+          }
+        };
+        return (
+          <div className="space-y-5">
+            <h2 className="text-4xl">Whose jar is this?</h2>
+            <Jar
+              stickers={name ? [..."✨".repeat(Math.min(name.length, 18))] : []}
+            />
+            <label className="block">
+              Your name
+              <input
+                className="field mt-1"
+                maxLength="40"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+            <button
+              className="btn"
+              disabled={!name.trim() || busy}
+              onClick={make}
+            >
+              {busy ? "Making your jar…" : "Make my jar"}
+            </button>
+            <p role="alert">{err}</p>
+          </div>
+        );
+      }
+
+      /* ---------- Voice recorder (30 second limit) ---------- */
+      const toData = (blob) =>
+        new Promise((r) => {
+          const f = new FileReader();
+          f.onload = () => r(f.result);
+          f.readAsDataURL(blob);
+        });
+      function Recorder({ value, onChange }) {
+        const rec = useRef(),
+          [on, setOn] = useState(false),
+          [err, setErr] = useState("");
+        useEffect(
+          () => () => {
+            if (rec.current?.state === "recording") rec.current.stop();
+          },
+          [],
+        );
+        const toggle = async () => {
+          if (on) return rec.current.stop();
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+                audio: true,
+              }),
+              parts = [];
+            const r = (rec.current = new MediaRecorder(stream, {
+              audioBitsPerSecond: 32000,
+            }));
+            r.ondataavailable = (e) => parts.push(e.data);
+            r.onstop = async () => {
+              clearTimeout(timer);
+              stream.getTracks().forEach((t) => t.stop());
+              setOn(false);
+              onChange(await toData(new Blob(parts, { type: r.mimeType })));
+            };
+            const timer = setTimeout(
+              () => r.state === "recording" && r.stop(),
+              30000,
+            );
+            r.start();
+            setOn(true);
+            setErr("");
+          } catch {
+            setErr(
+              "Microphone unavailable. Allow access in your browser and try again.",
+            );
+          }
+        };
+        return (
+          <div className="space-y-2">
+            <button className="field" onClick={toggle}>
+              {on
+                ? "⏹ Stop recording"
+                : value
+                  ? "🎙 Record again"
+                  : "🎙 Record a voice message (30s)"}
+            </button>
+            {value && <audio controls src={value} className="w-full" />}
+            <p role="alert">{err}</p>
+          </div>
+        );
+      }
+
+      // Shrink photos in the browser before upload
+      async function shrink(file) {
+        const img = await createImageBitmap(file),
+          k = Math.min(1, 900 / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = img.width * k;
+        c.height = img.height * k;
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        return c.toDataURL("image/jpeg", 0.7);
+      }
+
+      /* ---------- 3. Friend page. Idea: your sticker drops into the jar after sealing ---------- */
+      function Friend({ id }) {
+        const blank = {
+          author: "",
+          note: "",
+          song: "",
+          sticker: "💌",
+          photo: null,
+          voice: null,
+        };
+        const [jar, setJar] = useState(),
+          [m, setM] = useState(blank),
+          [anon, setAnon] = useState(false),
+          [sent, setSent] = useState(false),
+          [busy, setBusy] = useState(false),
+          [err, setErr] = useState("");
+        const refresh = () =>
+          api("get_capsule", { p_id: id })
+            .then(setJar)
+            .catch(() => setJar(null));
+        useEffect(() => {
+          refresh();
+        }, [id]);
+        if (jar === undefined) return <p>Finding the jar…</p>;
+        if (!jar)
+          return <p>No jar found. Ask your friend to send the link again.</p>;
+        if (new Date() >= new Date(jar.open_at))
+          return <p>This jar has closed for new messages.</p>;
+        const set = (k, v) => setM((x) => ({ ...x, [k]: v }));
+        const songOk =
+          !m.song ||
+          /^https:\/\/(open\.spotify\.com|music\.apple\.com|music\.youtube\.com)\//.test(
+            m.song,
+          );
+        const send = async () => {
+          setBusy(true);
+          setErr("");
+          try {
+            await api("add_message", {
+              p_id: id,
+              m: {
+                ...m,
+                author: anon ? null : m.author.trim() || null,
+                song: m.song || null,
+              },
+            });
+            await refresh();
+            setSent(true);
+          } catch (e) {
+            setErr("Not sent. " + e.message);
+          }
+          setBusy(false);
+        };
+        if (sent)
+          return (
+            <div className="text-center space-y-5">
+              <h2 className="text-4xl">Sealed inside 💛</h2>
+              <Jar stickers={jar.stickers} />
+              <p>{jar.name} can read it on New Year’s Day.</p>
+              <button className="btn" onClick={() => go("/new")}>
+                Make my own jar
+              </button>
+            </div>
+          );
+        return (
+          <div className="space-y-4">
+            <h2 className="text-4xl">Leave something for {jar.name}</h2>
+            <p>
+              {jar.stickers.length} inside so far. Only {jar.name} can open it.
+            </p>
+            <textarea
+              className="field"
+              rows="4"
+              maxLength="1000"
+              aria-label="Your note"
+              placeholder="A memory from this year, or a wish for the next"
+              value={m.note}
+              onChange={(e) => set("note", e.target.value)}
+            />
+            <input
+              className="field"
+              aria-label="Your name"
+              maxLength="40"
+              placeholder="Your name"
+              disabled={anon}
+              value={m.author}
+              onChange={(e) => set("author", e.target.value)}
+            />
+            <label className="flex gap-2">
+              <input
+                type="checkbox"
+                checked={anon}
+                onChange={(e) => setAnon(e.target.checked)}
+              />
+              Send anonymously
+            </label>
+            <input
+              className="field"
+              aria-label="Song link"
+              placeholder="Spotify, Apple Music or YouTube Music link"
+              value={m.song}
+              onChange={(e) => set("song", e.target.value.trim())}
+            />
+            {!songOk && (
+              <p>Paste a full https link from one of those three services.</p>
+            )}
+            <label className="field block">
+              📷 {m.photo ? "Change photo" : "Add a photo"}
+              <input
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={async (e) => {
+                  try {
+                    if (e.target.files[0])
+                      set("photo", await shrink(e.target.files[0]));
+                  } catch {
+                    setErr("That photo couldn’t be read. Try a JPG or PNG.");
+                  }
+                }}
+              />
+            </label>
+            {m.photo && (
+              <img
+                src={m.photo}
+                alt="Your chosen photo"
+                className="rounded-2xl"
+              />
+            )}
+            <Recorder value={m.voice} onChange={(v) => set("voice", v)} />
+            <fieldset>
+              <legend className="mb-2">
+                Pick a sticker. The last four shimmer.
+              </legend>
+              <div className="grid grid-cols-6 gap-2">
+                {[...STICKERS, ...SPECIAL].map((s) => (
+                  <motion.button
+                    key={s}
+                    whileTap={{ scale: 1.4, rotate: 15 }}
+                    aria-pressed={m.sticker === s}
+                    onClick={() => set("sticker", s)}
+                    className={
+                      "text-2xl py-2 glass " +
+                      (m.sticker === s ? "!bg-amber-200/40 " : "") +
+                      (SPECIAL.includes(s) ? "glow" : "")
+                    }
+                  >
+                    {s}
+                  </motion.button>
+                ))}
+              </div>
+            </fieldset>
+            <button
+              className="btn"
+              disabled={!m.note.trim() || !songOk || busy}
+              onClick={send}
+            >
+              {busy ? "Sealing…" : "Seal it in the jar"}
+            </button>
+            <p role="alert">{err}</p>
+          </div>
+        );
+      }
+
+      /* ---------- 4 + 5. Owner: sealed dashboard, then the opening ---------- */
+      function Owner({ id, k }) {
+        const [jar, setJar] = useState(),
+          [msgs, setMsgs] = useState(null),
+          [i, setI] = useState(0),
+          [shake, setShake] = useState(0),
+          [skin, setSkin] = useState(+localStorage.getItem("skin" + id) || 0),
+          [copied, setCopied] = useState("");
+        // Refresh every 15s so new stickers drop in while you watch
+        useEffect(() => {
+          const f = () =>
+            api("get_capsule", { p_id: id })
+              .then(setJar)
+              .catch(() => setJar((x) => x || null));
+          f();
+          const t = setInterval(f, 15000);
+          return () => clearInterval(t);
+        }, [id]);
+        // Physical shake on phones
+        useEffect(() => {
+          let last = 0;
+          const f = (e) => {
+            const a = e.accelerationIncludingGravity;
+            if (
+              a &&
+              Math.hypot(a.x, a.y, a.z) > 22 &&
+              Date.now() - last > 900
+            ) {
+              last = Date.now();
+              setShake((n) => n + 1);
+            }
+          };
+          addEventListener("devicemotion", f);
+          return () => removeEventListener("devicemotion", f);
+        }, []);
+        if (jar === undefined) return <p>Fetching your jar…</p>;
+        if (!jar)
+          return <p>No jar found. Check that you used your private link.</p>;
+        const doShake = () => {
+          window.DeviceMotionEvent?.requestPermission?.().catch(() => {});
+          setShake((n) => n + 1);
+        };
+        const open = async () => {
+          try {
+            setMsgs(await api("open_capsule", { p_id: id, p_key: k }));
+          } catch {
+            setCopied(
+              "Couldn’t open the jar. Check your connection and try again.",
+            );
+          }
+        };
+        const ready = new Date() >= new Date(jar.open_at);
+        const link = `${location.href.split("#")[0]}#/c/${id}`;
+        const copy = (text, msg) =>
+          navigator.clipboard
+            .writeText(text)
+            .then(() => setCopied(msg))
+            .catch(() => setCopied(text));
+
+        /* Opening: confetti burst, then one card at a time, flipping in */
+        if (msgs) {
+          const m = msgs[i];
+          return (
+            <div className="space-y-5 text-center">
+              {Array.from({ length: 30 }, (_, n) => (
+                <motion.span
+                  key={n}
+                  aria-hidden
+                  className="fixed pointer-events-none left-1/2 top-1/3 text-2xl"
+                  initial={{ x: 0, y: 0, opacity: 1 }}
+                  animate={{
+                    x: Math.cos(n) * (90 + n * 6),
+                    y: Math.sin(n) * (90 + n * 7) + 200,
+                    opacity: 0,
+                    rotate: 360,
+                  }}
+                  transition={{ duration: 2.2 }}
+                >
+                  {SPECIAL[n % 4]}
+                </motion.span>
+              ))}
+              <h2 className="text-4xl">Happy New Year, {jar.name}</h2>
+              {!m ? (
+                <p>No messages this time. Share your link early next year.</p>
+              ) : (
+                <>
+                  <AnimatePresence mode="wait">
+                    <motion.article
+                      key={m.id}
+                      className="glass p-6 space-y-3 break-words"
+                      initial={{ rotateY: 90, opacity: 0 }}
+                      animate={{ rotateY: 0, opacity: 1 }}
+                      exit={{ y: -60, opacity: 0 }}
+                    >
+                      <div className="text-6xl">{m.sticker}</div>
+                      <p className="text-lg whitespace-pre-wrap">{m.note}</p>
+                      {m.photo && (
+                        <img
+                          src={m.photo}
+                          alt="Shared memory"
+                          className="rounded-2xl"
+                        />
+                      )}
+                      {m.voice && (
+                        <audio controls src={m.voice} className="w-full" />
+                      )}
+                      {m.song && (
+                        <a
+                          className="underline block"
+                          href={m.song}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Play their song
+                        </a>
+                      )}
+                      <p className="opacity-70">
+                        From {m.author || "someone who loves a mystery"}
+                      </p>
+                    </motion.article>
+                  </AnimatePresence>
+                  <p>
+                    {i + 1} of {msgs.length}
+                  </p>
+                  <button
+                    className="btn"
+                    onClick={() => setI((i + 1) % msgs.length)}
+                  >
+                    {i + 1 < msgs.length
+                      ? "Next message"
+                      : "Read from the start"}
+                  </button>
+                </>
+              )}
+            </div>
+          );
+        }
+
+        const n = jar.stickers.length;
+        return (
+          <div className="space-y-5 text-center">
+            <h2 className="text-4xl">
+              {jar.name}’s jar is {ready ? "ready" : "sealed"}
+            </h2>
+            <Jar stickers={jar.stickers} skin={skin} shake={shake} />
+            <p className="text-xl">
+              {n} {n === 1 ? "message" : "messages"} waiting
+            </p>
+            {ready ? (
+              <button className="btn glow" onClick={open}>
+                Open my jar
+              </button>
+            ) : (
+              <>
+                <Countdown to={jar.open_at} />
+                <button className="btn" onClick={doShake}>
+                  Shake the jar
+                </button>
+                <button
+                  className="field"
+                  onClick={() => copy(link, "Friend link copied")}
+                >
+                  Copy link for friends
+                </button>
+                <button
+                  className="field"
+                  onClick={() =>
+                    copy(
+                      location.href,
+                      "Private link copied. Keep it to yourself.",
+                    )
+                  }
+                >
+                  Save my private owner link
+                </button>
+              </>
+            )}
+            <p role="status" className="break-all">
+              {copied}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {SKINS.map(([name, need, c], x) => (
+                <button
+                  key={name}
+                  disabled={n < need}
+                  aria-pressed={skin === x}
+                  onClick={() => {
+                    setSkin(x);
+                    localStorage.setItem("skin" + id, x);
+                  }}
+                  className="glass p-3 disabled:opacity-40"
+                  style={{ borderColor: skin === x ? c : undefined }}
+                >
+                  {name}
+                  {n < need && (
+                    <small className="block">unlocks at {need}</small>
+                  )}
+                </button>
+              ))}
+            </div>
+            {!db && (
+              <button className="underline text-sm" onClick={open}>
+                Demo only: preview the opening
+              </button>
+            )}
+          </div>
+        );
+      }
+
+      /* ---------- Hash router with soft page transitions ---------- */
+      function App() {
+        const [hash, setHash] = useState(location.hash);
+        useEffect(() => {
+          const f = () => {
+            setHash(location.hash);
+            scrollTo(0, 0);
+          };
+          addEventListener("hashchange", f);
+          return () => removeEventListener("hashchange", f);
+        }, []);
+        const [, page, id, k] = hash.slice(1).split("/"),
+          mine = localStorage.getItem("testmine");
+        return (
+          <MotionConfig reducedMotion="user">
+            <main className="max-w-md mx-auto px-5 py-6 overflow-x-hidden">
+              <nav className="flex justify-between text-sm mb-6">
+                <a href="#/">SmartJar</a>
+                {mine && <a href={"#" + mine}>My jar</a>}
+              </nav>
+              {!db && (
+                <p className="glass p-3 text-sm mb-5">
+                  Demo mode: jars are saved in this browser only. Add your
+                  Supabase keys to share them.
+                </p>
+              )}
+              <motion.div
+                key={hash}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+              >
+                {page === "new" ? (
+                  <Create />
+                ) : page === "c" ? (
+                  <Friend id={id} />
+                ) : page === "o" ? (
+                  <Owner id={id} k={k} />
+                ) : (
+                  <Landing />
+                )}
+              </motion.div>
+            </main>
+          </MotionConfig>
+        );
+      }
+      ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    </script>
+  </body>
+</html>
