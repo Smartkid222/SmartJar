@@ -300,8 +300,11 @@ language sql security definer set search_path=public as $$
               />
             </button>
             <Countdown to={nextNewYear()} />
-            <button className="btn" onClick={() => go("/new")}>
-              Make my jar
+            <button
+              className="btn"
+              onClick={() => go(localStorage.getItem("mine") || "/new")}
+            >
+              {localStorage.getItem("mine") ? "Open my jar" : "Make my jar"}
             </button>
             <ol className="glass p-5 text-left space-y-2 list-decimal list-inside">
               <li>Make a jar with your name.</li>
