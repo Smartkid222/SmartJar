@@ -7,6 +7,23 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <title>Fill My SmartJar</title>
+    <!-- Replace YOUR-USERNAME (and smartjar if your repository differs) -->
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:title"
+      content="Leave me a note for New Year’s Day 💜✨"
+    />
+    <meta
+      property="og:description"
+      content="Drop a message in my SmartJar. It stays sealed until the new year."
+    />
+    <meta
+      property="og:image"
+      content="https://YOUR-USERNAME.github.io/smartjar/og.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link
       href="https://fonts.googleapis.com/css2?family=Gloock&family=Figtree:wght@400;600;700&display=swap"
       rel="stylesheet"
@@ -190,6 +207,7 @@ language sql security definer set search_path=public as $$
       const nextNewYear = () =>
         new Date(new Date().getFullYear() + 1, 0, 1).toISOString();
       const go = (h) => (location.hash = h);
+      const testEnd = new Date(Date.now() + 60 * 1000).toISOString(); // TEST home countdown
 
       function Countdown({ to }) {
         const [now, setNow] = useState(Date.now());
@@ -299,12 +317,14 @@ language sql security definer set search_path=public as $$
                 stickers={[...STICKERS, ...SPECIAL, ...STICKERS]}
               />
             </button>
-            <Countdown to={nextNewYear()} />
+            <Countdown to={testEnd} />
             <button
               className="btn"
-              onClick={() => go(localStorage.getItem("testmine") || "/new")}
+              onClick={() => go(localStorage.getItem("testmine2") || "/new")}
             >
-              {localStorage.getItem("testmine") ? "Open my jar" : "Make my jar"}
+              {localStorage.getItem("testmine2")
+                ? "Open my jar"
+                : "Make my jar"}
             </button>
             <ol className="glass p-5 text-left space-y-2 list-decimal list-inside">
               <li>Make a jar with your name.</li>
@@ -325,9 +345,11 @@ language sql security definer set search_path=public as $$
           try {
             const c = await api("create_capsule", {
               p_name: name.trim(),
-              p_open: new Date(Date.now() + 10 * 60 * 1000).toISOString() /* TEST: opens in 10 minutes */,
+              p_open: new Date(
+                Date.now() + 60 * 1000,
+              ).toISOString() /* TEST: opens in 1 minute */,
             });
-            localStorage.setItem("testmine", `/o/${c.id}/${c.key}`);
+            localStorage.setItem("testmine2", `/o/${c.id}/${c.key}`);
             go(`/o/${c.id}/${c.key}`);
           } catch (e) {
             setErr("Your jar wasn’t created. " + e.message);
@@ -493,8 +515,13 @@ language sql security definer set search_path=public as $$
               <h2 className="text-4xl">Sealed inside 💛</h2>
               <Jar stickers={jar.stickers} />
               <p>{jar.name} can read it on New Year’s Day.</p>
-              <button className="btn" onClick={() => go("/new")}>
-                Make my own jar
+              <button
+                className="btn"
+                onClick={() => go(localStorage.getItem("testmine2") || "/new")}
+              >
+                {localStorage.getItem("testmine2")
+                  ? "Open my jar"
+                  : "Make my jar"}
               </button>
             </div>
           );
@@ -594,6 +621,257 @@ language sql security definer set search_path=public as $$
               {busy ? "Sealing…" : "Seal it in the jar"}
             </button>
             <p role="alert">{err}</p>
+          </div>
+        );
+      }
+
+      /* ---------- Share sheet: apps, picture card, copy link ---------- */
+      // Draws a personalised 1200x630 card in the browser
+      async function makeCard(name) {
+        const c = document.createElement("canvas");
+        c.width = 1200;
+        c.height = 630;
+        const x = c.getContext("2d");
+        const box = (l, t, w, h, r, fill) => {
+          x.fillStyle = fill;
+          x.beginPath();
+          x.roundRect(l, t, w, h, r);
+          x.fill();
+        };
+        const bg = x.createLinearGradient(0, 0, 1200, 630);
+        bg.addColorStop(0, "#0b1236");
+        bg.addColorStop(1, "#5b3d6e");
+        box(0, 0, 1200, 630, 0, bg);
+        box(870, 70, 180, 60, 16, "#e9c46a");
+        box(790, 120, 340, 450, 90, "rgba(255,250,245,.14)");
+        x.font = "62px sans-serif";
+        [
+          "💌",
+          "🌟",
+          "🥂",
+          "💛",
+          "🌸",
+          "🎆",
+          "🍀",
+          "👑",
+          "🎶",
+          "🫶",
+          "🔮",
+          "🎉",
+        ].forEach((e, i) =>
+          x.fillText(e, 820 + (i % 4) * 72, 535 - Math.floor(i / 4) * 78),
+        );
+        x.fillStyle = "#fffaf5";
+        x.font = "76px Gloock, serif";
+        x.fillText("Leave me a note", 70, 230);
+        x.fillText("for " + (new Date().getFullYear() + 1), 70, 325);
+        x.fillStyle = "#f5e6c8";
+        x.font = "34px Figtree, sans-serif";
+        x.fillText(name + "’s SmartJar", 70, 400, 660);
+        box(70, 455, 500, 76, 38, "#f4b6c2");
+        x.fillStyle = "#0b1236";
+        x.font = "bold 32px Figtree, sans-serif";
+        x.fillText("Sealed until New Year’s Day", 105, 504);
+        const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+        return new File([blob], "smartjar.png", { type: "image/png" });
+      }
+
+      function ShareJar({ name, link }) {
+        const [open, setOpen] = useState(false),
+          [card, setCard] = useState(null),
+          [preview, setPreview] = useState(""),
+          [status, setStatus] = useState("");
+        // Make the card when the sheet opens, so sharing is instant on tap
+        useEffect(() => {
+          if (!open) return;
+          let url;
+          makeCard(name).then((f) => {
+            url = URL.createObjectURL(f);
+            setCard(f);
+            setPreview(url);
+          });
+          return () => URL.revokeObjectURL(url);
+        }, [open, name]);
+        const text = `Leave ${name} a note for New Year’s Day 💜✨\nTell me something, signed or anonymous. I can’t peek until the new year.`;
+        const full = encodeURIComponent(text + "\n" + link),
+          t = encodeURIComponent(text),
+          u = encodeURIComponent(link);
+        const apps = [
+          ["WhatsApp", "💬", `https://wa.me/?text=${full}`],
+          ["Telegram", "✈️", `https://t.me/share/url?url=${u}&text=${t}`],
+          ["X", "𝕏", `https://twitter.com/intent/tweet?text=${t}&url=${u}`],
+          [
+            "Facebook",
+            "👥",
+            `https://www.facebook.com/sharer/sharer.php?u=${u}`,
+          ],
+          ["SMS", "📱", `sms:?&body=${full}`],
+          [
+            "Email",
+            "✉️",
+            `mailto:?subject=${encodeURIComponent("Leave me a New Year note")}&body=${full}`,
+          ],
+        ];
+        const shareNative = async () => {
+          try {
+            const data = { text: text + "\n" + link };
+            if (card && navigator.canShare?.({ files: [card] }))
+              data.files = [card];
+            if (!navigator.share)
+              return setStatus(
+                "Sharing isn’t supported here. Pick an app or copy the link.",
+              );
+            await navigator.share(data);
+          } catch (e) {
+            if (e.name !== "AbortError")
+              setStatus("Couldn’t share. Pick an app or copy the link.");
+          }
+        };
+        const copy = () =>
+          navigator.clipboard
+            .writeText(link)
+            .then(() => setStatus("Link copied"))
+            .catch(() => setStatus(link));
+        return (
+          <>
+            <button className="field" onClick={() => setOpen(true)}>
+              Share Your Jar to friends
+            </button>
+            {open &&
+              ReactDOM.createPortal(
+                <div
+                  className="fixed inset-0 z-50 flex items-end justify-center bg-black/60"
+                  onClick={() => setOpen(false)}
+                >
+                  <motion.div
+                    role="dialog"
+                    aria-label="Share your jar"
+                    initial={{ y: 300 }}
+                    animate={{ y: 0 }}
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-t-3xl p-5 space-y-3 text-center"
+                    style={{ background: "#171d4a" }}
+                  >
+                    {preview && (
+                      <img
+                        src={preview}
+                        alt="Your share card"
+                        className="rounded-2xl"
+                      />
+                    )}
+                    <button className="btn" onClick={shareNative}>
+                      Share with picture
+                    </button>
+                    <div className="grid grid-cols-3 gap-2">
+                      {apps.map(([label, icon, href]) => (
+                        <a
+                          key={label}
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="glass py-3"
+                        >
+                          <div className="text-2xl">{icon}</div>
+                          <div className="text-sm">{label}</div>
+                        </a>
+                      ))}
+                    </div>
+                    <button className="field" onClick={copy}>
+                      Copy link
+                    </button>
+                    <p role="status" className="break-all">
+                      {status}
+                    </p>
+                    <button
+                      className="underline"
+                      onClick={() => setOpen(false)}
+                    >
+                      Close
+                    </button>
+                  </motion.div>
+                </div>,
+                document.body,
+              )}
+          </>
+        );
+      }
+
+      /* ---------- In-card song player. Autoplay is attempted; browsers may block it ---------- */
+      function Song({ url, autoPlay }) {
+        const box = useRef(),
+          u = new URL(url);
+        const spot =
+          u.hostname === "open.spotify.com" &&
+          u.pathname.match(/(track|album|playlist|episode)\/(\w+)/);
+        const video = u.searchParams.get("v"),
+          list = u.searchParams.get("list");
+        useEffect(() => {
+          if (!spot) return;
+          let alive = true,
+            ctrl;
+          const make = (API) => {
+            if (!alive) return;
+            const el = document.createElement("div");
+            box.current.replaceChildren(el);
+            API.createController(
+              el,
+              { uri: `spotify:${spot[1]}:${spot[2]}`, height: 152 },
+              (c) => {
+                ctrl = c;
+                if (autoPlay) c.addListener("ready", () => c.play());
+              },
+            );
+          };
+          if (window.spotifyAPI) make(window.spotifyAPI);
+          else {
+            window.onSpotifyIframeApiReady = (API) =>
+              make((window.spotifyAPI = API));
+            if (!document.getElementById("spotify-api")) {
+              const s = document.createElement("script");
+              s.id = "spotify-api";
+              s.src = "https://open.spotify.com/embed/iframe-api/v1";
+              document.body.appendChild(s);
+            }
+          }
+          return () => {
+            alive = false;
+            ctrl?.destroy();
+          };
+        }, [url]);
+        let src = null,
+          height = 200;
+        if (u.hostname === "music.youtube.com" && (video || list))
+          src =
+            "https://www.youtube.com/embed/" +
+            (video
+              ? encodeURIComponent(video) + "?"
+              : "videoseries?list=" + encodeURIComponent(list) + "&") +
+            "playsinline=1&autoplay=" +
+            (autoPlay ? 1 : 0);
+        if (u.hostname === "music.apple.com") {
+          src = "https://embed.music.apple.com" + u.pathname + u.search;
+          height = 175;
+        }
+        return (
+          <div className="space-y-2">
+            {spot && <div ref={box} />}
+            {src && (
+              <iframe
+                title="Their song"
+                src={src}
+                height={height}
+                className="w-full rounded-2xl"
+                allow="autoplay; encrypted-media"
+              />
+            )}
+            <a
+              className="underline block text-sm"
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open in the music app
+            </a>
           </div>
         );
       }
@@ -704,16 +982,7 @@ language sql security definer set search_path=public as $$
                       {m.voice && (
                         <audio controls src={m.voice} className="w-full" />
                       )}
-                      {m.song && (
-                        <a
-                          className="underline block"
-                          href={m.song}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          Play their song
-                        </a>
-                      )}
+                      {m.song && <Song url={m.song} autoPlay={!m.voice} />}
                       <p className="opacity-70">
                         From {m.author || "someone who loves a mystery"}
                       </p>
@@ -756,12 +1025,7 @@ language sql security definer set search_path=public as $$
                 <button className="btn" onClick={doShake}>
                   Shake the jar
                 </button>
-                <button
-                  className="field"
-                  onClick={() => copy(link, "Friend link copied")}
-                >
-                  Copy link for friends
-                </button>
+                <ShareJar name={jar.name} link={link} />
                 <button
                   className="field"
                   onClick={() =>
@@ -819,7 +1083,7 @@ language sql security definer set search_path=public as $$
           return () => removeEventListener("hashchange", f);
         }, []);
         const [, page, id, k] = hash.slice(1).split("/"),
-          mine = localStorage.getItem("testmine");
+          mine = localStorage.getItem("testmine2");
         return (
           <MotionConfig reducedMotion="user">
             <main className="max-w-md mx-auto px-5 py-6 overflow-x-hidden">
